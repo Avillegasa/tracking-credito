@@ -1,0 +1,91 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Solicitud {
+  id                    String   @id @default(uuid()) @db.Uuid
+  sessionId             String   @unique @map("session_id") @db.Uuid
+  nombreCompleto        String   @map("nombre_completo")
+  fechaNacimiento       DateTime @map("fecha_nacimiento") @db.Date
+  ingresoMensual        Decimal  @map("ingreso_mensual") @db.Decimal(12, 2)
+  montoSolicitado       Decimal  @map("monto_solicitado") @db.Decimal(12, 2)
+  plazoMeses            Int      @map("plazo_meses")
+  ocupacion             String
+  direccion             String
+  telefono              String
+  email                 String
+  timestampInicio       DateTime @map("timestamp_inicio") @db.Timestamptz(3)
+  timestampFin          DateTime @map("timestamp_fin") @db.Timestamptz(3)
+  tiempoTotalSegundos   Int      @map("tiempo_total_segundos")
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  eventosCampo          EventoCampo[]
+  sesionMetadata        SesionMetadata?
+
+  @@map("solicitudes")
+}
+
+model EventoCampo {
+  id                  String    @id @default(uuid()) @db.Uuid
+  solicitudId         String    @map("solicitud_id") @db.Uuid
+  sessionId           String    @map("session_id") @db.Uuid
+  nombreCampo         String    @map("nombre_campo")
+  timestampFocus      DateTime  @map("timestamp_focus") @db.Timestamptz(3)
+  timestampBlur       DateTime? @map("timestamp_blur") @db.Timestamptz(3)
+  tiempoEnCampoMs     Int?      @map("tiempo_en_campo_ms")
+  valorInicial        String?   @map("valor_inicial")
+  valorFinal          String?   @map("valor_final")
+  numeroEdiciones     Int       @default(0) @map("numero_ediciones")
+  teclasBorrador      Int       @default(0) @map("teclas_borrador")
+  cambioPorcentual    Decimal?  @map("cambio_porcentual") @db.Decimal(10, 2)
+  esCambioBrusco      Boolean   @default(false) @map("es_cambio_brusco")
+  ordenLlenado        Int?      @map("orden_llenado")
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  solicitud           Solicitud @relation(fields: [solicitudId], references: [id], onDelete: Cascade)
+  historialCambios    HistorialCambio[]
+
+  @@index([solicitudId])
+  @@index([sessionId])
+  @@map("eventos_campo")
+}
+
+model HistorialCambio {
+  id              String      @id @default(uuid()) @db.Uuid
+  eventoCampoId   String      @map("evento_campo_id") @db.Uuid
+  timestamp       DateTime    @db.Timestamptz(3)
+  valorAnterior   String?     @map("valor_anterior")
+  valorNuevo      String?     @map("valor_nuevo")
+  tipoCambio      String      @map("tipo_cambio") // 'adicion' | 'borrado' | 'reemplazo_completo' | 'reemplazo_parcial'
+  createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  eventoCampo     EventoCampo @relation(fields: [eventoCampoId], references: [id], onDelete: Cascade)
+
+  @@index([eventoCampoId])
+  @@map("historial_cambios")
+}
+
+model SesionMetadata {
+  id                  String   @id @default(uuid()) @db.Uuid
+  sessionId           String   @unique @map("session_id") @db.Uuid
+  solicitudId         String?  @unique @map("solicitud_id") @db.Uuid
+  timestampInicio     DateTime @map("timestamp_inicio") @db.Timestamptz(3)
+  timestampFin        DateTime? @map("timestamp_fin") @db.Timestamptz(3)
+  duracionTotalMs     Int?     @map("duracion_total_ms")
+  pausasDetectadas    Int      @default(0) @map("pausas_detectadas")
+  cambiosTab          Int      @default(0) @map("cambios_tab")
+  camposRevisitados   Json     @default("[]") @map("campos_revisitados") // array de nombres de campos
+  ordenLlenado        Json     @default("[]") @map("orden_llenado") // array ordenado de campos
+  userAgent           String?  @map("user_agent")
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  solicitud           Solicitud? @relation(fields: [solicitudId], references: [id], onDelete: SetNull)
+
+  @@index([sessionId])
+  @@map("sesiones_metadata")
+}
